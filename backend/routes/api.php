@@ -1,14 +1,16 @@
 <?php
 
+use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\MeController;
+use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\WeatherController;
 use Illuminate\Support\Facades\Route;
-use App\Http\Controllers\Auth\RegisterController;
 
 Route::get('/health', function () {
     return response()->json([
         'status' => 'ok',
         'service' => 'SmartWeather Backend',
-        
+
     ]);
 });
 Route::get('/weather/current', [WeatherController::class, 'current'])
@@ -17,3 +19,7 @@ Route::get('/weather/forecast', [WeatherController::class, 'forecast'])
     ->middleware('throttle:weather');
 Route::post('/auth/register', RegisterController::class)
     ->middleware('throttle:register');
+Route::post('/auth/login', LoginController::class)
+    ->middleware('throttle:login');
+Route::get('/auth/me', MeController::class)
+    ->middleware('auth:sanctum');
