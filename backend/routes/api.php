@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\MeController;
 use App\Http\Controllers\Auth\RegisterController;
 use App\Http\Controllers\WeatherController;
@@ -22,4 +23,6 @@ Route::post('/auth/register', RegisterController::class)
 Route::post('/auth/login', LoginController::class)
     ->middleware('throttle:login');
 Route::get('/auth/me', MeController::class)
+    ->middleware('auth:sanctum');
+Route::post('/auth/logout', LogoutController::class)
     ->middleware('auth:sanctum');
