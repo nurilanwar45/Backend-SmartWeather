@@ -381,5 +381,217 @@ class LocationTest extends TestCase
             'longitude' => 110.42,
         ])
             ->assertUnauthorized();
+
+        $this->putJson('/api/v1/student/locations/1', [
+            'label' => 'Kampus Utama',
+            'type' => 'campus',
+            'latitude' => -6.99,
+            'longitude' => 110.42,
+        ])
+            ->assertUnauthorized();
+    }
+
+    public function test_it_updates_owners_location_preserving_id_and_database_precision(): void
+    {
+        $user = User::factory()->create();
+        $location = $user->savedLocations()->create([
+            'label' => 'Rumah',
+            'type' => 'origin',
+            'latitude' => -6.99,
+            'longitude' => 110.42,
+        ]);
+
+        $token = $user->createToken('Android Pixel', ['*'], now()->addDays(7));
+
+        $response = $this->withToken($token->plainTextToken)
+            ->putJson("/api/v1/student/locations/{$location->id}", [
+                'label' => 'Kampus Utama',
+                'type' => 'campus',
+                'latitude' => -6.9912345678,
+                'longitude' => 110.4212345678,
+            ]);
+
+        $response
+            ->assertOk()
+            ->assertExactJson([
+                'data' => [
+                    'id' => $location->id,
+                    'label' => 'Kampus Utama',
+                    'type' => 'campus',
+                    'latitude' => -6.9912346,
+                    'longitude' => 110.4212346,
+                ],
+            ]);
+
+        $this->assertDatabaseCount('saved_locations', 1);
+        $this->assertDatabaseHas('saved_locations', [
+            'id' => $location->id,
+            'user_id' => $user->id,
+            'label' => 'Kampus Utama',
+            'type' => 'campus',
+            'latitude' => -6.9912346,
+            'longitude' => 110.4212346,
+        ]);
+    }
+
+    public function test_it_accepts_zero_coordinates_when_updating_location(): void
+    {
+        $user = User::factory()->create();
+        $location = $user->savedLocations()->create([
+            'label' => 'Rumah',
+            'type' => 'origin',
+            'latitude' => -6.99,
+            'longitude' => 110.42,
+        ]);
+
+        $token = $user->createToken('Android Pixel', ['*'], now()->addDays(7));
+
+        $response = $this->withToken($token->plainTextToken)
+            ->putJson("/api/v1/student/locations/{$location->id}", [
+                'label' => 'Titik Nol',
+                'type' => 'campus',
+                'latitude' => 0,
+                'longitude' => 0,
+            ]);
+
+        $response
+            ->assertOk()
+            ->assertExactJson([
+                'data' => [
+                    'id' => $location->id,
+                    'label' => 'Titik Nol',
+                    'type' => 'campus',
+                    'latitude' => 0,
+                    'longitude' => 0,
+                ],
+            ]);
+        $this->assertFalse(is_string($response->json('data.latitude')));
+        $this->assertFalse(is_string($response->json('data.longitude')));
+    }
+
+    public function test_it_returns_not_found_when_another_user_attempts_to_update_location(): void
+    {
+        $owner = User::factory()->create();
+        $otherUser = User::factory()->create();
+
+        $location = $owner->savedLocations()->create([
+            'label' => 'Rumah Pemilik',
+            'type' => 'origin',
+            'latitude' => -6.99,
+            'longitude' => 110.42,
+        ]);
+
+        $otherToken = $otherUser->createToken('Other Device', ['*'], now()->addDays(7));
+
+        $this->withToken($otherToken->plainTextToken)
+            ->putJson("/api/v1/student/locations/{$location->id}", [
+                'label' => 'Diubah Orang Lain',
+                'type' => 'campus',
+                'latitude' => -7.05,
+                'longitude' => 110.44,
+            ])
+            ->assertNotFound();
+
+        app('auth')->forgetGuards();
+
+        $this->withToken($otherToken->plainTextToken)
+            ->putJson("/api/v1/student/locations/{$location->id}", [
+                'label' => '   ',
+                'type' => 'invalid',
+                'latitude' => 120,
+                'longitude' => -200,
+            ])
+            ->assertNotFound();
+
+        $this->assertDatabaseHas('saved_locations', [
+            'id' => $location->id,
+            'user_id' => $owner->id,
+            'label' => 'Rumah Pemilik',
+            'type' => 'origin',
+        ]);
+    }
+
+    public function test_it_returns_not_found_when_updating_missing_location(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('Android Pixel', ['*'], now()->addDays(7));
+
+        $this->withToken($token->plainTextToken)
+            ->putJson('/api/v1/student/locations/99999', [
+                'label' => 'Kampus Utama',
+                'type' => 'campus',
+                'latitude' => -6.99,
+                'longitude' => 110.42,
+            ])
+            ->assertNotFound();
+    }
+
+    public function test_it_rejects_invalid_payload_when_updating_own_location(): void
+    {
+        $user = User::factory()->create();
+        $otherUser = User::factory()->create();
+        $location = $user->savedLocations()->create([
+            'label' => 'Rumah Awal',
+            'type' => 'origin',
+            'latitude' => -6.99,
+            'longitude' => 110.42,
+        ]);
+
+        $token = $user->createToken('Android Pixel', ['*'], now()->addDays(7));
+
+        $this->withToken($token->plainTextToken)
+            ->putJson("/api/v1/student/locations/{$location->id}", [])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['label', 'type', 'latitude', 'longitude']);
+
+        $this->withToken($token->plainTextToken)
+            ->putJson("/api/v1/student/locations/{$location->id}", [
+                'label' => '   ',
+                'type' => 'campus',
+                'latitude' => -7.05,
+                'longitude' => 110.44,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['label']);
+
+        $this->withToken($token->plainTextToken)
+            ->putJson("/api/v1/student/locations/{$location->id}", [
+                'label' => 'Kampus',
+                'type' => 'destination',
+                'latitude' => -7.05,
+                'longitude' => 110.44,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['type']);
+
+        $this->withToken($token->plainTextToken)
+            ->putJson("/api/v1/student/locations/{$location->id}", [
+                'label' => 'Kampus',
+                'type' => 'campus',
+                'latitude' => 90.0001,
+                'longitude' => -180.0001,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['latitude', 'longitude']);
+
+        $this->withToken($token->plainTextToken)
+            ->putJson("/api/v1/student/locations/{$location->id}", [
+                'user_id' => $otherUser->id,
+                'label' => 'Kampus',
+                'type' => 'campus',
+                'latitude' => -7.05,
+                'longitude' => 110.44,
+            ])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['user_id']);
+
+        $this->assertDatabaseHas('saved_locations', [
+            'id' => $location->id,
+            'user_id' => $user->id,
+            'label' => 'Rumah Awal',
+            'type' => 'origin',
+            'latitude' => -6.99,
+            'longitude' => 110.42,
+        ]);
     }
 }

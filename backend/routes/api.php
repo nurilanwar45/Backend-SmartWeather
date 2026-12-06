@@ -36,3 +36,6 @@ Route::get('/student/locations', [LocationController::class, 'index'])
     ->middleware('auth:sanctum');
 Route::post('/student/locations', [LocationController::class, 'store'])
     ->middleware('auth:sanctum');
+Route::put('/student/locations/{location}', [LocationController::class, 'update'])
+    ->whereNumber('location')
+    ->middleware('auth:sanctum');

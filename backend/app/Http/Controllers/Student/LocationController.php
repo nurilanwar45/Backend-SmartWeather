@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Student;
 
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Student\StoreLocationRequest;
+use App\Http\Requests\Student\UpdateLocationRequest;
 use App\Models\SavedLocation;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -37,6 +38,24 @@ class LocationController extends Controller
         return response()->json([
             'data' => $this->formatLocation($location),
         ], 201);
+    }
+
+    public function update(UpdateLocationRequest $request): JsonResponse
+    {
+        $validated = $request->validated();
+
+        $location = $request->savedLocation();
+        $location->update([
+            'label' => $validated['label'],
+            'type' => $validated['type'],
+            'latitude' => $validated['latitude'],
+            'longitude' => $validated['longitude'],
+        ]);
+        $location->refresh();
+
+        return response()->json([
+            'data' => $this->formatLocation($location),
+        ]);
     }
 
     /**
