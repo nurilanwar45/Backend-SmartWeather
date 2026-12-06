@@ -4,6 +4,7 @@ use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\LogoutController;
 use App\Http\Controllers\Auth\MeController;
 use App\Http\Controllers\Auth\RegisterController;
+use App\Http\Controllers\Student\LocationController;
 use App\Http\Controllers\Student\ProfileController;
 use App\Http\Controllers\WeatherController;
 use Illuminate\Support\Facades\Route;
@@ -30,4 +31,8 @@ Route::post('/auth/logout', LogoutController::class)
 Route::get('/student/profile', [ProfileController::class, 'show'])
     ->middleware('auth:sanctum');
 Route::put('/student/profile', [ProfileController::class, 'update'])
+    ->middleware('auth:sanctum');
+Route::get('/student/locations', [LocationController::class, 'index'])
+    ->middleware('auth:sanctum');
+Route::post('/student/locations', [LocationController::class, 'store'])
     ->middleware('auth:sanctum');
